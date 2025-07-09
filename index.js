@@ -55,23 +55,40 @@ async function run() {
     const adoptionRequestCollection = database.collection("adoptionRequest");
     const donationCampaignCollection = database.collection("donation");
 
-    app.get("/pets", async (req, res) => {
-      const { search, sortOrder, email } = req.query;
-      if (email) {
-        return res.status(400).send({ message: "Invalid query parameter" });
-      }
+ app.get("/pets", async (req, res) => {
+  const { search = "", category = "", page = 1, limit = 9 } = req.query;
 
-      const query = search ? { name: { $regex: search, $options: "i" } } : {};
+  const query = {
+    adopted: false,
+  };
 
-      const sortOption = sortOrder === "dsc" ? { purchaseCount: -1 } : {};
+  if (search) {
+    query.name = { $regex: search, $options: "i" };
+  }
 
-      const result = await recipeCollection
-        .find(query)
-        .sort(sortOption)
-        .toArray();
+  if (category) {
+    query.category = { $regex: `^${category}$`, $options: "i" };
+  }
 
-      res.send(result);
-    });
+  const skip = (parseInt(page) - 1) * parseInt(limit);
+  const limitInt = parseInt(limit);
+
+  const totalCount = await petsCollection.countDocuments(query);
+  const pets = await petsCollection
+    .find(query)
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limitInt)
+    .toArray();
+
+  const hasMore = skip + pets.length < totalCount;
+
+  res.send({
+    pets,
+    hasMore,
+  });
+});
+
 
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
