@@ -90,6 +90,21 @@ async function run() {
 });
 
 
+   app.get("/pets/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await petsCollection.findOne(query);
+      res.send(result);
+    });
+
+
+   app.post("/adoption", async (req, res) => {
+      const data = req.body;
+      const result = await adoptionRequestCollection.insertOne(data);
+      res.send(result);
+    });
+
+
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
       const query = { "addedBy.email": req.query.email };
@@ -109,12 +124,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/recipes/:id", async (req, res) => {
-      const id = req.params.id;
-      const query = { _id: new ObjectId(id) };
-      const result = await recipeCollection.findOne(query);
-      res.send(result);
-    });
+ 
 
     app.post("/recipes", verifyToken, async (req, res) => {
       const data = req.body;
