@@ -55,55 +55,75 @@ async function run() {
     const adoptionRequestCollection = database.collection("adoptionRequest");
     const donationCampaignCollection = database.collection("donation");
 
- app.get("/pets", async (req, res) => {
-  const { search = "", category = "", page = 1, limit = 9 } = req.query;
+    app.get("/pets", async (req, res) => {
+      const { search = "", category = "", page = 1, limit = 9 } = req.query;
 
-  const query = {
-    adopted: false,
-  };
+      const query = {
+        adopted: false,
+      };
 
-  if (search) {
-    query.name = { $regex: search, $options: "i" };
-  }
+      if (search) {
+        query.name = { $regex: search, $options: "i" };
+      }
 
-  if (category) {
-    query.category = { $regex: `^${category}$`, $options: "i" };
-  }
+      if (category) {
+        query.category = { $regex: `^${category}$`, $options: "i" };
+      }
 
-  const skip = (parseInt(page) - 1) * parseInt(limit);
-  const limitInt = parseInt(limit);
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+      const limitInt = parseInt(limit);
 
-  const totalCount = await petsCollection.countDocuments(query);
-  const pets = await petsCollection
-    .find(query)
-    .sort({ createdAt: -1 })
-    .skip(skip)
-    .limit(limitInt)
-    .toArray();
+      const totalCount = await petsCollection.countDocuments(query);
+      const pets = await petsCollection
+        .find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitInt)
+        .toArray();
 
-  const hasMore = skip + pets.length < totalCount;
+      const hasMore = skip + pets.length < totalCount;
 
-  res.send({
-    pets,
-    hasMore,
-  });
-});
+      res.send({
+        pets,
+        hasMore,
+      });
+    });
 
-
-   app.get("/pets/:id", async (req, res) => {
+    app.get("/pets/:id", async (req, res) => {
       const id = req.params.id;
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
 
+    app.post("/adoption", async (req, res) => {
+  const data = req.body;
+  const { petId, userEmail } = req.body;
 
-   app.post("/adoption", async (req, res) => {
-      const data = req.body;
-      const result = await adoptionRequestCollection.insertOne(data);
-      res.send(result);
+  try {
+    // Check if the same user already applied for the same pet
+    const existingRequest = await adoptionRequestCollection.findOne({
+      petId,
+      userEmail,
     });
 
+    if (existingRequest) {
+      return res.status(409).send({
+        message: "You have already submitted an adoption request for this pet.",
+      });
+    }
+
+    // Insert new adoption request
+    const result = await adoptionRequestCollection.insertOne(data);
+    res.send(result);
+
+  } catch (error) {
+    console.error("Error inserting adoption request:", error);
+    res.status(500).send({ message: "Internal server error." });
+  }
+});
+
+    
 
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
@@ -123,8 +143,6 @@ async function run() {
       const result = await recipeCollection.updateOne(query, updateDoc);
       res.send(result);
     });
-
- 
 
     app.post("/recipes", verifyToken, async (req, res) => {
       const data = req.body;
