@@ -149,7 +149,12 @@ async function run() {
       }
     });
 
- 
+    app.get("/donation/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result=await donationCampaignCollection.findOne(query)
+      res.send(result)
+    });
 
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
