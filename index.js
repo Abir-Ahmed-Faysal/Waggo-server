@@ -97,33 +97,59 @@ async function run() {
     });
 
     app.post("/adoption", async (req, res) => {
-  const data = req.body;
-  const { petId, userEmail } = req.body;
+      const data = req.body;
+      const { petId, userEmail } = req.body;
 
-  try {
-    // Check if the same user already applied for the same pet
-    const existingRequest = await adoptionRequestCollection.findOne({
-      petId,
-      userEmail,
+      try {
+        // Check if the same user already applied for the same pet
+        const existingRequest = await adoptionRequestCollection.findOne({
+          petId,
+          userEmail,
+        });
+
+        if (existingRequest) {
+          return res.status(409).send({
+            message:
+              "You have already submitted an adoption request for this pet.",
+          });
+        }
+
+        // Insert new adoption request
+        const result = await adoptionRequestCollection.insertOne(data);
+        res.send(result);
+      } catch (error) {
+        console.error("Error inserting adoption request:", error);
+        res.status(500).send({ message: "Internal server error." });
+      }
     });
 
-    if (existingRequest) {
-      return res.status(409).send({
-        message: "You have already submitted an adoption request for this pet.",
-      });
-    }
+    app.get("/donation", async (req, res) => {
+      try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 9;
+        const skip = (page - 1) * limit;
 
-    // Insert new adoption request
-    const result = await adoptionRequestCollection.insertOne(data);
-    res.send(result);
+        const total = await donationCampaignCollection.countDocuments();
+        const donations = await donationCampaignCollection
+          .find()
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
 
-  } catch (error) {
-    console.error("Error inserting adoption request:", error);
-    res.status(500).send({ message: "Internal server error." });
-  }
-});
+        const hasMore = skip + donations.length < total;
 
-    
+        res.status(200).json({
+          campaigns: donations,
+          hasMore,
+        });
+      } catch (error) {
+        console.error("Failed to fetch donation campaigns:", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
+ 
 
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
