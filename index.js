@@ -32,6 +32,13 @@ const verifyEmail = (req, res, next) => {
   next();
 };
 
+const verifyEmailInBody = (req, res, next) => {
+  if (req.decoded.email !== req.body.email) {
+    return res.status(403).send({ message: "forbidden: email mismatch" });
+  }
+  next();
+};
+
 const verifyToken = async (req, res, next) => {
   const headersToken = req.headers?.authorization;
   if (!headersToken || !headersToken.startsWith("Bearer")) {
@@ -89,29 +96,45 @@ async function run() {
       });
     });
 
-app.get("/pets/:id?", async (req, res) => {
-  const { id } = req.params;
-  const { email } = req.query; 
+  app.get("/my-pet", verifyToken, async (req, res) => {
+  const email = req.query.email;
+  const page = parseInt(req.query.page) || 0; // 0-based page index
+  const limit = parseInt(req.query.limit) || 10;
+  const skip = page * limit;
 
-  let query = {};
-  if (id) {
-    query = { _id: new ObjectId(id) };
-  } else if (email) {
-    query = { email };
-  } else {
-    return res.status(400).send({ error: "No id or email provided" });
-  }
+  const sortBy = req.query.sortBy || "name"; // default sort field
+  const order = req.query.order === "desc" ? -1 : 1; // default to ascending
+
+  const query = { email };
 
   try {
-    const result = await petsCollection.findOne(query);
-    res.send(result);
+    const result = await petsCollection
+      .find(query)
+      .sort({ [sortBy]: order }) 
+      .skip(skip)
+      .limit(limit)
+      .toArray();
+
+    const total = await petsCollection.countDocuments(query);
+
+    res.send({ total, pets: result });
   } catch (error) {
-    res.status(500).send({ error: "Internal server error" });
+    console.error("Error fetching pets:", error);
+    res.status(500).send({ error: "Internal Server Error" });
   }
 });
 
 
-     app.get("/donation", async (req, res) => {
+    app.get("/pets/:id", async (req, res) => {
+      const { id } = req.params;
+
+      const query = { _id: new ObjectId(id) };
+
+      const result = await petsCollection.findOne(query);
+      res.send(result);
+    });
+
+    app.get("/donation", async (req, res) => {
       try {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 9;
@@ -140,96 +163,27 @@ app.get("/pets/:id?", async (req, res) => {
     app.get("/donation/:id", async (req, res) => {
       const id = req.params.id;
       const query = { _id: new ObjectId(id) };
-      const result=await donationCampaignCollection.findOne(query)
-      res.send(result)
+      const result = await donationCampaignCollection.findOne(query);
+      res.send(result);
     });
 
-    app.post('/pets',async(req,res)=>{
-       const data = req.body;
-        const result = await petsCollection.insertOne(data);
-        
-
-        
-        res.send(result);
-    })
-
-    app.post("/adoption", async (req, res) => {
-      const data = req.body;
-      const { petId, userEmail } = req.body;
-
+    app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
+     
+      
       try {
-        // Check if the same user already applied for the same pet
-        const existingRequest = await adoptionRequestCollection.findOne({
-          petId,
-          userEmail,
-        });
+        const data = req.body;
+        data.adopted = false; 
 
-        if (existingRequest) {
-          return res.status(409).send({
-            message:
-              "You have already submitted an adoption request for this pet.",
-          });
-        }
-
-        // Insert new adoption request
-        const result = await adoptionRequestCollection.insertOne(data);
-        res.send(result);
+        const result = await petsCollection.insertOne(data);
+        res.status(201).send(result); // 201 Created is more appropriate
       } catch (error) {
-        console.error("Error inserting adoption request:", error);
-        res.status(500).send({ message: "Internal server error." });
+        console.error("Error adding pet:", error);
+        res.status(500).send({ error: "Failed to add pet" });
       }
     });
 
-   
 
-    // secure data get
-    app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
-      const query = { "addedBy.email": req.query.email };
-      const result = await recipeCollection.find(query).toArray();
-      res.send(result);
-    });
 
-    app.patch("/recipes/:id", verifyToken, async (req, res) => {
-      const id = req.params.id;
-
-      const data = req.body;
-      const updateDoc = {
-        $set: data,
-      };
-      const query = { _id: new ObjectId(id) };
-      const result = await recipeCollection.updateOne(query, updateDoc);
-      res.send(result);
-    });
-
-    app.post("/recipes", verifyToken, async (req, res) => {
-      const data = req.body;
-
-      const result = await recipeCollection.insertOne(data);
-      res.send(result);
-    });
-
-    app.post("/purchaseData", verifyToken, async (req, res) => {
-      const allData = req.body;
-      const result = await purchaseDataCollection.insertOne(allData);
-      res.send(result);
-    });
-    app.get("/purchaseData", verifyToken, verifyEmail, async (req, res) => {
-      const email = req.query.email;
-
-      const query = {
-        buyerEmail: email,
-      };
-      const result = await purchaseDataCollection.find(query).toArray();
-      res.send(result);
-    });
-
-    app.delete("/purchaseData/:id", verifyToken, async (req, res) => {
-      const id = req.params.id;
-
-      const query = { _id: new ObjectId(id) };
-      const result = await purchaseDataCollection.deleteOne(query);
-      res.send(result);
-    });
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
