@@ -89,47 +89,29 @@ async function run() {
       });
     });
 
-    app.get("/pets/:id", async (req, res) => {
-      const {id,email} = req.params
-      const query = { _id: new ObjectId(id) };
-      const result = await petsCollection.findOne(query);
-      res.send(result);
-    });
+app.get("/pets/:id?", async (req, res) => {
+  const { id } = req.params;
+  const { email } = req.query; 
 
-    app.post('/pets',async(req,res)=>{
-       const data = req.body;
-        const result = await petsCollection.insertOne(data);
-        res.send(result);
-    })
+  let query = {};
+  if (id) {
+    query = { _id: new ObjectId(id) };
+  } else if (email) {
+    query = { email };
+  } else {
+    return res.status(400).send({ error: "No id or email provided" });
+  }
 
-    app.post("/adoption", async (req, res) => {
-      const data = req.body;
-      const { petId, userEmail } = req.body;
+  try {
+    const result = await petsCollection.findOne(query);
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ error: "Internal server error" });
+  }
+});
 
-      try {
-        // Check if the same user already applied for the same pet
-        const existingRequest = await adoptionRequestCollection.findOne({
-          petId,
-          userEmail,
-        });
 
-        if (existingRequest) {
-          return res.status(409).send({
-            message:
-              "You have already submitted an adoption request for this pet.",
-          });
-        }
-
-        // Insert new adoption request
-        const result = await adoptionRequestCollection.insertOne(data);
-        res.send(result);
-      } catch (error) {
-        console.error("Error inserting adoption request:", error);
-        res.status(500).send({ message: "Internal server error." });
-      }
-    });
-
-    app.get("/donation", async (req, res) => {
+     app.get("/donation", async (req, res) => {
       try {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 9;
@@ -161,6 +143,44 @@ async function run() {
       const result=await donationCampaignCollection.findOne(query)
       res.send(result)
     });
+
+    app.post('/pets',async(req,res)=>{
+       const data = req.body;
+        const result = await petsCollection.insertOne(data);
+        
+
+        
+        res.send(result);
+    })
+
+    app.post("/adoption", async (req, res) => {
+      const data = req.body;
+      const { petId, userEmail } = req.body;
+
+      try {
+        // Check if the same user already applied for the same pet
+        const existingRequest = await adoptionRequestCollection.findOne({
+          petId,
+          userEmail,
+        });
+
+        if (existingRequest) {
+          return res.status(409).send({
+            message:
+              "You have already submitted an adoption request for this pet.",
+          });
+        }
+
+        // Insert new adoption request
+        const result = await adoptionRequestCollection.insertOne(data);
+        res.send(result);
+      } catch (error) {
+        console.error("Error inserting adoption request:", error);
+        res.status(500).send({ message: "Internal server error." });
+      }
+    });
+
+   
 
     // secure data get
     app.get("/my-recipes", verifyToken, verifyEmail, async (req, res) => {
