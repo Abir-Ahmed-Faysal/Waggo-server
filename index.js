@@ -90,11 +90,17 @@ async function run() {
     });
 
     app.get("/pets/:id", async (req, res) => {
-      const id = req.params.id;
+      const {id,email} = req.params
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
+
+    app.post('/pets',async(req,res)=>{
+       const data = req.body;
+        const result = await petsCollection.insertOne(data);
+        res.send(result);
+    })
 
     app.post("/adoption", async (req, res) => {
       const data = req.body;
