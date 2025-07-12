@@ -172,36 +172,77 @@ async function run() {
         data.adopted = false;
 
         const result = await petsCollection.insertOne(data);
-        res.status(201).send(result); // 201 Created is more appropriate
+        res.status(201).send(result); 
       } catch (error) {
         console.error("Error adding pet:", error);
         res.status(500).send({ error: "Failed to add pet" });
       }
     });
 
-    app.patch("/status/:id",verifyToken, async (req, res) => {
-    
-      
 
-        const id = req.params.id;
-        const { adopted } = req.body;
-        const filter = { _id: new ObjectId(id) };
-        const updateDoc = {
-          $set: { adopted: adopted },
-        };
-        if(filter){
-          const data=await petsCollection.findOne(filter)
-          console.log(data,filter);
-          
+
+
+
+
+    app.patch("/status/:id", verifyToken, async (req, res) => {
+      const id = req.params.id;
+      const { adopted } = req.body;
+      const filter = { _id: new ObjectId(id) };
+      const updateDoc = {
+        $set: { adopted: adopted },
+      };
+      if (filter) {
+        const data = await petsCollection.findOne(filter);
+        console.log(data, filter);
+      }
+
+      const result = await petsCollection.updateOne(filter, updateDoc);
+
+      res.send(result);
+      console.log(result, req.params.id);
+    });
+
+
+
+
+
+
+
+
+
+
+
+
+    app.post("/user", async (req, res) => {
+      const user = req.body;
+
+      if (!user || !user.email) {
+        return res.status(401).send({ message: "Unauthorized access" });
+      }
+      user.role = "admin";
+
+      try {
+        const existingUser = await usersCollection.findOne({
+          email: user.email,
+        });
+
+        if (existingUser) {
+          return res.send({
+            message: "User already exists",
+            user: existingUser,
+          });
         }
 
-        const result = await petsCollection .updateOne(filter, updateDoc);
-        
+        const result = await usersCollection.insertOne(user);
         res.send(result);
-        console.log(result,req.params.id);
-      
-      
+      } catch (error) {
+        console.error("Error inserting user:", error);
+        res.status(500).send({ message: "Internal Server Error" });
+      }
     });
+
+
+
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
