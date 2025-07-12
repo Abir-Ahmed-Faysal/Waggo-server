@@ -96,14 +96,32 @@ async function run() {
       });
     });
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     app.get("/my-pet", verifyToken, async (req, res) => {
       const email = req.query.email;
-      const page = parseInt(req.query.page) || 0; // 0-based page index
+      const page = parseInt(req.query.page) || 0; 
       const limit = parseInt(req.query.limit) || 10;
       const skip = page * limit;
 
-      const sortBy = req.query.sortBy || "name"; // default sort field
-      const order = req.query.order === "desc" ? -1 : 1; // default to ascending
+      const sortBy = req.query.sortBy || "index"; 
+      const order = req.query.order === "desc" ? -1 : 1; 
 
       const query = { email };
 
@@ -123,6 +141,13 @@ async function run() {
         res.status(500).send({ error: "Internal Server Error" });
       }
     });
+
+
+
+
+
+
+
 
     app.get("/pets/:id", async (req, res) => {
       const { id } = req.params;
@@ -166,13 +191,22 @@ async function run() {
       res.send(result);
     });
 
+
+
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
+    
+      const email=req.body.email
+      console.log(typeof email,email);
+      
+      const query=email?{email}:{}
       try {
+        const dataCount = (await petsCollection.find(query).toArray()).length;
         const data = req.body;
         data.adopted = false;
+        data.index = dataCount + 1;
 
         const result = await petsCollection.insertOne(data);
-        res.status(201).send(result); 
+        res.status(201).send(result);
       } catch (error) {
         console.error("Error adding pet:", error);
         res.status(500).send({ error: "Failed to add pet" });
@@ -184,28 +218,42 @@ async function run() {
 
 
 
-    app.patch("/status/:id", verifyToken, async (req, res) => {
+
+
+
+
+
+
+
+    app.delete("/pets/:id", verifyToken, async (req, res) => {
       const id = req.params.id;
-      const { adopted } = req.body;
-      const filter = { _id: new ObjectId(id) };
-      const updateDoc = {
-        $set: { adopted: adopted },
-      };
-      if (filter) {
-        const data = await petsCollection.findOne(filter);
-        console.log(data, filter);
-      }
-
-      const result = await petsCollection.updateOne(filter, updateDoc);
-
+      const query = { _id: new ObjectId(id) };
+      const result = await petsCollection.deleteOne(query);
       res.send(result);
-      console.log(result, req.params.id);
     });
 
+    app.patch(
+      "/status/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+        const id = req.params.id;
+        const { adopted } = req.body;
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = {
+          $set: { adopted: adopted },
+        };
+        if (filter) {
+          const data = await petsCollection.findOne(filter);
+          console.log(data, filter);
+        }
 
+        const result = await petsCollection.updateOne(filter, updateDoc);
 
-
-
+        res.send(result);
+        console.log(result, req.params.id);
+      }
+    );
 
 
 
@@ -219,7 +267,7 @@ async function run() {
       if (!user || !user.email) {
         return res.status(401).send({ message: "Unauthorized access" });
       }
-      user.role = "admin";
+      user.role = "user";
 
       try {
         const existingUser = await usersCollection.findOne({
@@ -240,9 +288,6 @@ async function run() {
         res.status(500).send({ message: "Internal Server Error" });
       }
     });
-
-
-
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
