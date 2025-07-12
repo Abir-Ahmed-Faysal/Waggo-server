@@ -96,34 +96,33 @@ async function run() {
       });
     });
 
-  app.get("/my-pet", verifyToken, async (req, res) => {
-  const email = req.query.email;
-  const page = parseInt(req.query.page) || 0; // 0-based page index
-  const limit = parseInt(req.query.limit) || 10;
-  const skip = page * limit;
+    app.get("/my-pet", verifyToken, async (req, res) => {
+      const email = req.query.email;
+      const page = parseInt(req.query.page) || 0; // 0-based page index
+      const limit = parseInt(req.query.limit) || 10;
+      const skip = page * limit;
 
-  const sortBy = req.query.sortBy || "name"; // default sort field
-  const order = req.query.order === "desc" ? -1 : 1; // default to ascending
+      const sortBy = req.query.sortBy || "name"; // default sort field
+      const order = req.query.order === "desc" ? -1 : 1; // default to ascending
 
-  const query = { email };
+      const query = { email };
 
-  try {
-    const result = await petsCollection
-      .find(query)
-      .sort({ [sortBy]: order }) 
-      .skip(skip)
-      .limit(limit)
-      .toArray();
+      try {
+        const result = await petsCollection
+          .find(query)
+          .sort({ [sortBy]: order })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
 
-    const total = await petsCollection.countDocuments(query);
+        const total = await petsCollection.countDocuments(query);
 
-    res.send({ total, pets: result });
-  } catch (error) {
-    console.error("Error fetching pets:", error);
-    res.status(500).send({ error: "Internal Server Error" });
-  }
-});
-
+        res.send({ total, pets: result });
+      } catch (error) {
+        console.error("Error fetching pets:", error);
+        res.status(500).send({ error: "Internal Server Error" });
+      }
+    });
 
     app.get("/pets/:id", async (req, res) => {
       const { id } = req.params;
@@ -168,11 +167,9 @@ async function run() {
     });
 
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
-     
-      
       try {
         const data = req.body;
-        data.adopted = false; 
+        data.adopted = false;
 
         const result = await petsCollection.insertOne(data);
         res.status(201).send(result); // 201 Created is more appropriate
@@ -182,8 +179,29 @@ async function run() {
       }
     });
 
+    app.patch("/status/:id",verifyToken, async (req, res) => {
+    
+      
 
+        const id = req.params.id;
+        const { adopted } = req.body;
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = {
+          $set: { adopted: adopted },
+        };
+        if(filter){
+          const data=await petsCollection.findOne(filter)
+          console.log(data,filter);
+          
+        }
 
+        const result = await petsCollection .updateOne(filter, updateDoc);
+        
+        res.send(result);
+        console.log(result,req.params.id);
+      
+      
+    });
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
