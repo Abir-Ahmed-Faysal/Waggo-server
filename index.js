@@ -96,32 +96,14 @@ async function run() {
       });
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    app.get("/my-pet", verifyToken, async (req, res) => {
+    app.get("/my-pet", verifyToken,  async (req, res) => {
       const email = req.query.email;
-      const page = parseInt(req.query.page) || 0; 
+      const page = parseInt(req.query.page) || 0;
       const limit = parseInt(req.query.limit) || 10;
       const skip = page * limit;
 
-      const sortBy = req.query.sortBy || "index"; 
-      const order = req.query.order === "desc" ? -1 : 1; 
+      const sortBy = req.query.sortBy || "index";
+      const order = req.query.order === "desc" ? -1 : 1;
 
       const query = { email };
 
@@ -141,13 +123,6 @@ async function run() {
         res.status(500).send({ error: "Internal Server Error" });
       }
     });
-
-
-
-
-
-
-
 
     app.get("/pets/:id", async (req, res) => {
       const { id } = req.params;
@@ -191,14 +166,10 @@ async function run() {
       res.send(result);
     });
 
-
-
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
-    
-      const email=req.body.email
-      console.log(typeof email,email);
-      
-      const query=email?{email}:{}
+      const email = req.body.email;
+
+      const query = email ? { email } : {};
       try {
         const dataCount = (await petsCollection.find(query).toArray()).length;
         const data = req.body;
@@ -213,20 +184,11 @@ async function run() {
       }
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-    app.delete("/pets/:id", verifyToken, async (req, res) => {
-      const id = req.params.id;
+    app.delete("/pets/", verifyToken,verifyEmail, async (req, res) => {
+     
+  
+      
+      const id = req.query.id;
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.deleteOne(query);
       res.send(result);
@@ -255,12 +217,6 @@ async function run() {
       }
     );
 
-
-
-
-
-
-
     app.post("/user", async (req, res) => {
       const user = req.body;
 
@@ -288,6 +244,9 @@ async function run() {
         res.status(500).send({ message: "Internal Server Error" });
       }
     });
+
+
+
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
