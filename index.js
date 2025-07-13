@@ -96,7 +96,7 @@ async function run() {
       });
     });
 
-    app.get("/my-pet", verifyToken,  async (req, res) => {
+    app.get("/my-pet", verifyToken, async (req, res) => {
       const email = req.query.email;
       const page = parseInt(req.query.page) || 0;
       const limit = parseInt(req.query.limit) || 10;
@@ -122,6 +122,15 @@ async function run() {
         console.error("Error fetching pets:", error);
         res.status(500).send({ error: "Internal Server Error" });
       }
+    });
+
+    app.get("/update", verifyToken, verifyEmail, async (req, res) => {
+      const { id } = req.query;
+
+      const query = { _id: new ObjectId(id) };
+
+      const result = await petsCollection.findOne(query);
+      res.send(result);
     });
 
     app.get("/pets/:id", async (req, res) => {
@@ -166,6 +175,11 @@ async function run() {
       res.send(result);
     });
 
+
+
+
+
+
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
       const email = req.body.email;
 
@@ -184,10 +198,7 @@ async function run() {
       }
     });
 
-    app.delete("/pets/", verifyToken,verifyEmail, async (req, res) => {
-     
-  
-      
+    app.delete("/pets/", verifyToken, verifyEmail, async (req, res) => {
       const id = req.query.id;
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.deleteOne(query);
@@ -200,22 +211,116 @@ async function run() {
       verifyEmailInBody,
       async (req, res) => {
         const id = req.params.id;
-        const { adopted } = req.body;
+        console.log(id);
+
+        const data = req.body;
+
         const filter = { _id: new ObjectId(id) };
-        const updateDoc = {
-          $set: { adopted: adopted },
-        };
-        if (filter) {
-          const data = await petsCollection.findOne(filter);
-          console.log(data, filter);
+
+        const { email, ...fieldsToUpdate } = data;
+        if (Object.keys(fieldsToUpdate).length === 0) {
+          return res
+            .status(400)
+            .send({ message: "No valid fields to update." });
         }
 
-        const result = await petsCollection.updateOne(filter, updateDoc);
+        const updateDoc = {
+          $set: fieldsToUpdate,
+        };
 
-        res.send(result);
-        console.log(result, req.params.id);
+        try {
+          const result = await petsCollection.updateOne(filter, updateDoc);
+          res.send(result);
+          console.log("Updated:", result);
+        } catch (error) {
+          console.error("Update failed:", error);
+          res.status(500).send({ message: "Update failed" });
+        }
       }
     );
+
+
+
+
+
+
+app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
+  try {
+    const { email, petId, ...rest } = req.body;
+
+    if (!email || !petId) {
+      return res.status(400).send({ message: "Email and petId are required." });
+    }
+
+    const query = { email, petId };
+    const existingRequest = await adoptionRequestCollection.findOne(query);
+
+    if (existingRequest) {
+      return res.status(409).send({ message: "You have already requested adoption for this pet." });
+    }
+
+    const newRequest = {
+      email,
+      petId,
+      status:'pending',
+      ...rest,
+      requestedAt: new Date()
+    };
+
+    const result = await adoptionRequestCollection.insertOne(newRequest);
+    res.status(201).send(result);
+  } catch (error) {
+    console.error("Adoption request error:", error);
+    res.status(500).send({ message: "Internal Server Error" });
+  }
+});
+
+
+
+
+
+
+
+
+    app.get("/adoption",verifyToken,verifyEmail, async (req, res) => {
+        const email = req.query.email;
+        const result = await adoptionRequestCollection
+          .find({ email })
+          .toArray();
+        res.send(result);
+    });
+
+
+
+
+
+
+ app.patch("/adoption", verifyToken, verifyEmail, async (req, res) => {
+  const { status } = req.body;
+  const id = req.query.id; 
+  const query = { _id: new ObjectId(id) };
+
+  try {
+    if (status === "confirmed") {
+      const updateDoc = {
+        $set: { status: "approved" },
+      };
+      const result = await adoptionRequestCollection.updateOne(query, updateDoc);
+      res.send(result);
+    } else if (status === "rejected") {
+      const result = await adoptionRequestCollection.deleteOne(query);
+      res.send(result);
+    } else {
+      res.status(400).send({ message: "Invalid status" });
+    }
+  } catch (error) {
+    res.status(500).send({ error: "Server error", details: error.message });
+  }
+});
+
+
+
+
 
     app.post("/user", async (req, res) => {
       const user = req.body;
