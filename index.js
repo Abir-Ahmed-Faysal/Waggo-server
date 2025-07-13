@@ -62,6 +62,8 @@ async function run() {
     const adoptionRequestCollection = database.collection("adoptionRequest");
     const donationCampaignCollection = database.collection("donation");
 
+    // universal user pet data shower
+
     app.get("/pets", async (req, res) => {
       const { search = "", category = "", page = 1, limit = 9 } = req.query;
 
@@ -95,7 +97,16 @@ async function run() {
         hasMore,
       });
     });
+    app.get("/pets/:id", async (req, res) => {
+      const { id } = req.params;
 
+      const query = { _id: new ObjectId(id) };
+
+      const result = await petsCollection.findOne(query);
+      res.send(result);
+    });
+
+    // user pet handler
     app.get("/my-pet", verifyToken, async (req, res) => {
       const email = req.query.email;
       const page = parseInt(req.query.page) || 0;
@@ -132,53 +143,6 @@ async function run() {
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
-
-    app.get("/pets/:id", async (req, res) => {
-      const { id } = req.params;
-
-      const query = { _id: new ObjectId(id) };
-
-      const result = await petsCollection.findOne(query);
-      res.send(result);
-    });
-
-    app.get("/donation", async (req, res) => {
-      try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 9;
-        const skip = (page - 1) * limit;
-
-        const total = await donationCampaignCollection.countDocuments();
-        const donations = await donationCampaignCollection
-          .find()
-          .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(limit)
-          .toArray();
-
-        const hasMore = skip + donations.length < total;
-
-        res.status(200).json({
-          campaigns: donations,
-          hasMore,
-        });
-      } catch (error) {
-        console.error("Failed to fetch donation campaigns:", error);
-        res.status(500).json({ error: "Internal Server Error" });
-      }
-    });
-
-    app.get("/donation/:id", async (req, res) => {
-      const id = req.params.id;
-      const query = { _id: new ObjectId(id) };
-      const result = await donationCampaignCollection.findOne(query);
-      res.send(result);
-    });
-
-
-
-
-
 
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
       const email = req.body.email;
@@ -239,88 +203,81 @@ async function run() {
       }
     );
 
+    // adoption req handler
+    app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
+      try {
+        const { email, petId, ...rest } = req.body;
 
+        if (!email || !petId) {
+          return res
+            .status(400)
+            .send({ message: "Email and petId are required." });
+        }
 
+        const query = { email, petId };
+        const existingRequest = await adoptionRequestCollection.findOne(query);
 
+        if (existingRequest) {
+          return res.status(409).send({
+            message: "You have already requested adoption for this pet.",
+          });
+        }
 
+        const newRequest = {
+          email,
+          petId,
+          status: "pending",
+          ...rest,
+          requestedAt: new Date(),
+        };
 
-app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
-  try {
-    const { email, petId, ...rest } = req.body;
-
-    if (!email || !petId) {
-      return res.status(400).send({ message: "Email and petId are required." });
-    }
-
-    const query = { email, petId };
-    const existingRequest = await adoptionRequestCollection.findOne(query);
-
-    if (existingRequest) {
-      return res.status(409).send({ message: "You have already requested adoption for this pet." });
-    }
-
-    const newRequest = {
-      email,
-      petId,
-      status:'pending',
-      ...rest,
-      requestedAt: new Date()
-    };
-
-    const result = await adoptionRequestCollection.insertOne(newRequest);
-    res.status(201).send(result);
-  } catch (error) {
-    console.error("Adoption request error:", error);
-    res.status(500).send({ message: "Internal Server Error" });
-  }
-});
-
-
-
-
-
-
-
-
-    app.get("/adoption",verifyToken,verifyEmail, async (req, res) => {
-        const email = req.query.email;
-        const result = await adoptionRequestCollection
-          .find({ email })
-          .toArray();
-        res.send(result);
+        const result = await adoptionRequestCollection.insertOne(newRequest);
+        res.status(201).send(result);
+      } catch (error) {
+        console.error("Adoption request error:", error);
+        res.status(500).send({ message: "Internal Server Error" });
+      }
     });
 
-
-
-
-
-
- app.patch("/adoption", verifyToken, verifyEmail, async (req, res) => {
-  const { status } = req.body;
-  const id = req.query.id; 
-  const query = { _id: new ObjectId(id) };
-
-  try {
-    if (status === "confirmed") {
-      const updateDoc = {
-        $set: { status: "approved" },
-      };
-      const result = await adoptionRequestCollection.updateOne(query, updateDoc);
+    app.get("/adoption", verifyToken, verifyEmail, async (req, res) => {
+      const email = req.query.email;
+      const result = await adoptionRequestCollection.find({ email }).toArray();
       res.send(result);
-    } else if (status === "rejected") {
-      const result = await adoptionRequestCollection.deleteOne(query);
-      res.send(result);
-    } else {
-      res.status(400).send({ message: "Invalid status" });
-    }
-  } catch (error) {
-    res.status(500).send({ error: "Server error", details: error.message });
-  }
-});
+    });
 
+    app.patch("/adoption", verifyToken, verifyEmail, async (req, res) => {
+      const { status } = req.body;
+      const id = req.query.id;
+      const query = { _id: new ObjectId(id) };
 
+      try {
+        if (status === "confirmed") {
+          const updateDoc = {
+            $set: { status: "approved" },
+          };
+          const result = await adoptionRequestCollection.updateOne(
+            query,
+            updateDoc
+          );
+          res.send(result);
+        } else if (status === "rejected") {
+          const result = await adoptionRequestCollection.deleteOne(query);
+          res.send(result);
+        } else {
+          res.status(400).send({ message: "Invalid status" });
+        }
+      } catch (error) {
+        res.status(500).send({ error: "Server error", details: error.message });
+      }
+    });
 
+    // admin
 
+    // app.get('user',verifyToken, verifyEmailInBody,async(req,res)=>{
+    //   const  {email }=req.body
+    //   const
+
+    // })
 
     app.post("/user", async (req, res) => {
       const user = req.body;
@@ -341,7 +298,6 @@ app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
             user: existingUser,
           });
         }
-
         const result = await usersCollection.insertOne(user);
         res.send(result);
       } catch (error) {
@@ -349,6 +305,51 @@ app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
         res.status(500).send({ message: "Internal Server Error" });
       }
     });
+
+    // donation data handler
+
+    app.get("/donation", async (req, res) => {
+      try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 9;
+        const skip = (page - 1) * limit;
+
+        const total = await donationCampaignCollection.countDocuments();
+        const donations = await donationCampaignCollection
+          .find()
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
+
+        const hasMore = skip + donations.length < total;
+
+        res.status(200).json({
+          campaigns: donations,
+          hasMore,
+        });
+      } catch (error) {
+        console.error("Failed to fetch donation campaigns:", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+    app.get("/donation/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await donationCampaignCollection.findOne(query);
+      res.send(result);
+    });
+
+
+    
+    app.post("/donation", verifyToken, verifyEmailInBody, async (req, res) => {
+      const data = req.body;
+      data.donner = [];
+      data.createdAt = new Date();
+      const result = await donationCampaignCollection.insertOne(data);
+      return res.send(result);
+    });
+
 
 
 
