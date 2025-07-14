@@ -271,6 +271,45 @@ async function run() {
       }
     });
 
+
+     app.patch(
+      "/campaign-status/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+        const id = req.params.id;
+        console.log(id);
+
+        const data = req.body;
+
+        const filter = { _id: new ObjectId(id) };
+
+        const { email, ...fieldsToUpdate } = data;
+        if (Object.keys(fieldsToUpdate).length === 0) {
+          return res
+            .status(400)
+            .send({ message: "No valid fields to update." });
+        }
+
+        const updateDoc = {
+          $set: fieldsToUpdate,
+        };
+
+        try {
+          const result = await petsCollection.updateOne(filter, updateDoc);
+          res.send(result);
+          console.log("Updated:", result);
+        } catch (error) {
+          console.error("Update failed:", error);
+          res.status(500).send({ message: "Update failed" });
+        }
+      }
+    );
+
+
+
+
+
     // admin
 
     // app.get('user',verifyToken, verifyEmailInBody,async(req,res)=>{
@@ -278,6 +317,8 @@ async function run() {
     //   const
 
     // })
+
+
 
     app.post("/user", async (req, res) => {
       const user = req.body;
@@ -306,6 +347,20 @@ async function run() {
       }
     });
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
     // donation data handler
 
     app.get("/donation", async (req, res) => {
@@ -341,11 +396,56 @@ async function run() {
     });
 
 
+// my campaign data handler
+
+      app.get("/my-campaign", verifyToken,verifyEmail, async (req, res) => {
+      try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 9;
+        const skip = (page - 1) * limit;
+        
+        const query={email:req.query.email}
+        const total = await donationCampaignCollection.countDocuments();
+        const donations = await donationCampaignCollection
+          .find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
+
+        const hasMore = skip + donations.length < total;
+
+        res.status(200).json({
+          campaigns: donations,
+          hasMore,total
+        });
+      } catch (error) {
+        console.error("Failed to fetch donation campaigns:", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     
     app.post("/donation", verifyToken, verifyEmailInBody, async (req, res) => {
       const data = req.body;
       data.donner = [];
       data.createdAt = new Date();
+      data.status=true
       const result = await donationCampaignCollection.insertOne(data);
       return res.send(result);
     });
