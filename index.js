@@ -169,13 +169,13 @@ async function run() {
       res.send(result);
     });
 
+    // pet update
     app.patch(
       "/status/:id",
       verifyToken,
       verifyEmailInBody,
       async (req, res) => {
         const id = req.params.id;
-        console.log(id);
 
         const data = req.body;
 
@@ -195,7 +195,6 @@ async function run() {
         try {
           const result = await petsCollection.updateOne(filter, updateDoc);
           res.send(result);
-          console.log("Updated:", result);
         } catch (error) {
           console.error("Update failed:", error);
           res.status(500).send({ message: "Update failed" });
@@ -271,14 +270,12 @@ async function run() {
       }
     });
 
-
-     app.patch(
+    app.patch(
       "/campaign-status/:id",
       verifyToken,
       verifyEmailInBody,
       async (req, res) => {
         const id = req.params.id;
-        console.log(id);
 
         const data = req.body;
 
@@ -298,17 +295,12 @@ async function run() {
         try {
           const result = await petsCollection.updateOne(filter, updateDoc);
           res.send(result);
-          console.log("Updated:", result);
         } catch (error) {
           console.error("Update failed:", error);
           res.status(500).send({ message: "Update failed" });
         }
       }
     );
-
-
-
-
 
     // admin
 
@@ -317,8 +309,6 @@ async function run() {
     //   const
 
     // })
-
-
 
     app.post("/user", async (req, res) => {
       const user = req.body;
@@ -347,20 +337,6 @@ async function run() {
       }
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-    
     // donation data handler
 
     app.get("/donation", async (req, res) => {
@@ -395,16 +371,15 @@ async function run() {
       res.send(result);
     });
 
+    // my campaign data handler
 
-// my campaign data handler
-
-      app.get("/my-campaign", verifyToken,verifyEmail, async (req, res) => {
+    app.get("/my-campaign", verifyToken, verifyEmail, async (req, res) => {
       try {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 9;
         const skip = (page - 1) * limit;
-        
-        const query={email:req.query.email}
+
+        const query = { email: req.query.email };
         const total = await donationCampaignCollection.countDocuments();
         const donations = await donationCampaignCollection
           .find(query)
@@ -417,11 +392,163 @@ async function run() {
 
         res.status(200).json({
           campaigns: donations,
-          hasMore,total
+          hasMore,
+          total,
         });
       } catch (error) {
         console.error("Failed to fetch donation campaigns:", error);
         res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
+    // my donation of others pet
+    app.get("/my-donation", verifyToken, verifyEmail, async (req, res) => {
+      try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 9;
+        const skip = (page - 1) * limit;
+
+        const query = { email: req.query.email };
+        const total = await donationCampaignCollection.countDocuments();
+        const donations = await donationCampaignCollection
+          .find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .toArray();
+
+        const hasMore = skip + donations.length < total;
+
+        res.status(200).json({
+          campaigns: donations,
+          hasMore,
+          total,
+        });
+      } catch (error) {
+        console.error("Failed to fetch donation campaigns:", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
+    app.get("/my-donation-id", verifyToken, verifyEmail, async (req, res) => {
+      const id = req.query.id;
+
+      const query = { _id: new ObjectId(id) };
+      const result = await donationCampaignCollection.findOne(query);
+      res.send(result);
+    });
+
+    app.patch(
+      "/my-campaign-update/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+        const id = req.params.id;
+
+        const data = req.body;
+
+        const filter = { _id: new ObjectId(id) };
+
+        const { email, ...fieldsToUpdate } = data;
+        if (Object.keys(fieldsToUpdate).length === 0) {
+          return res
+            .status(400)
+            .send({ message: "No valid fields to update." });
+        }
+
+        const updateDoc = {
+          $set: fieldsToUpdate,
+        };
+
+        try {
+          const result = await donationCampaignCollection.updateOne(
+            filter,
+            updateDoc
+          );
+          res.send(result);
+        } catch (error) {
+          console.error("Update failed:", error);
+          res.status(500).send({ message: "Update failed" });
+        }
+      }
+    );
+
+    app.post("/donation", verifyToken, verifyEmailInBody, async (req, res) => {
+      const data = req.body;
+      data.donner = [];
+      data.createdAt = new Date();
+      data.status = true;
+      const result = await donationCampaignCollection.insertOne(data);
+      return res.send(result);
+    });
+
+    // my honor donation
+    app.get("/my-honor-donation", async (req, res) => {
+      const email = req.query.email.trim();
+
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const result = await donationCampaignCollection
+        .find({ "donner.email": email })
+        .toArray();
+
+      res.status(200).json(result);
+    });
+
+    // PATCH /donation-refund/:id
+
+    app.patch("/donation-refund/:id", async (req, res) => {
+      const { id } = req.params;
+      const { email } = req.body;
+
+      try {
+        const donation = await donationCampaignCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!donation) {
+          return res
+            .status(404)
+            .send({ success: false, message: "Campaign not found." });
+        }
+
+        const matchedDonner = donation.donner.find(
+          (d) => d.email.trim().toLowerCase() === email.trim().toLowerCase()
+        );
+
+        if (!matchedDonner) {
+          return res
+            .status(404)
+            .send({
+              success: false,
+              message: "No matching donation found for this email.",
+            });
+        }
+
+        const refundAmount = matchedDonner.amount;
+        const restAmount = donation.donatedAmount - refundAmount;
+
+        const result = await donationCampaignCollection.updateOne(
+          { _id: new ObjectId(id) },
+          {
+            $pull: { donner: { email: matchedDonner.email } },
+            $set: { donatedAmount: restAmount },
+          }
+        );
+
+        if (result.modifiedCount > 0) {
+          res.send({
+            success: true,
+            message: "Donation refunded successfully.",
+          });
+        } else {
+          res.status(404).send({ success: false, message: "Refund failed." });
+        }
+      } catch (err) {
+        console.error(err);
+        res.status(500).send({ success: false, message: "Server error." });
       }
     });
 
@@ -440,16 +567,10 @@ async function run() {
 
 
 
-    
-    app.post("/donation", verifyToken, verifyEmailInBody, async (req, res) => {
-      const data = req.body;
-      data.donner = [];
-      data.createdAt = new Date();
-      data.status=true
-      const result = await donationCampaignCollection.insertOne(data);
-      return res.send(result);
-    });
-
+// payment
+app.get('/createPayment-instance',async(req,res)={
+  
+})
 
 
 
