@@ -8,8 +8,8 @@ app.use(cors());
 app.use(express.json());
 
 const admin = require("firebase-admin");
-
 const serviceAccount = require("./firebase_admin_sdk.json");
+const stripe = require("stripe")(process.env.SECRET_KEY);
 
 const uri = `mongodb+srv://${process.env.USER_NAME}:${process.env.USER_KEY}@app.759oy5v.mongodb.net/?retryWrites=true&w=majority&appName=app`;
 
@@ -519,12 +519,10 @@ async function run() {
         );
 
         if (!matchedDonner) {
-          return res
-            .status(404)
-            .send({
-              success: false,
-              message: "No matching donation found for this email.",
-            });
+          return res.status(404).send({
+            success: false,
+            message: "No matching donation found for this email.",
+          });
         }
 
         const refundAmount = matchedDonner.amount;
@@ -552,28 +550,95 @@ async function run() {
       }
     });
 
+    // payment
+    app.post("/createPayment-instance", async (req, res) => {
+      const { id, amount } = req.body;
+      const today = new Date();
 
+      const query = { _id: new ObjectId(id) };
+      const isExist = await donationCampaignCollection.findOne(query);
+      if (!isExist) {
+        return res.status(400).send({ message: "not found" });
+      }
+      if (isExist.status === false) {
+        return res.status(400).send({ message: "this donation is off" });
+      }
+      const lastDate = new Date(isExist.lastDate);
+      if (lastDate < today) {
+        return res
+          .status(400)
+          .send({
+            message: "This donation campaign has expired (last date passed)",
+          });
+      }
 
+      if (!amount) {
+        return res.status(400).send({ message: "Amount is required" });
+      }
+      const amountInCents = Math.round(amount * 100);
 
+      if (amountInCents < 50) {
+        return res
+          .status(400)
+          .send({ message: "Amount must be at least $0.50 usd" });
+      }
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amountInCents,
+        currency: "usd",
+        automatic_payment_methods: {
+          enabled: true,
+        },
+      });
 
+      console.log(paymentIntent.client_secret);
 
+      res.send({ clientSecret: paymentIntent.client_secret });
+    });
 
+    app.patch(
+      "/donation-send/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+        const { id } = req.params;
+        const { email, amount } = req.body;
+        const data = { email, amount };
 
+        try {
+          const donation = await donationCampaignCollection.findOne({
+            _id: new ObjectId(id),
+          });
 
+          if (!donation) {
+            return res
+              .status(404)
+              .send({ success: false, message: "Campaign not found." });
+          }
 
+          const result = await donationCampaignCollection.updateOne(
+            { _id: new ObjectId(id) },
+            {
+              $set: { donatedAmount: amount },
+              $push: { donner: data },
+            }
+          );
 
-
-
-
-
-
-// payment
-app.get('/createPayment-instance',async(req,res)={
-  
-})
-
-
-
+          if (result.modifiedCount > 0) {
+            res.send({
+              success: true,
+              message: "Donation  successfully.",
+            });
+          } else {
+            res
+              .status(404)
+              .send({ success: false, message: "donation  failed." });
+          }
+        } catch (err) {
+          console.error(err);
+          res.status(500).send({ success: false, message: "Server error." });
+        }
+      }
+    );
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
