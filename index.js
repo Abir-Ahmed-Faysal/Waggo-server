@@ -302,41 +302,6 @@ async function run() {
       }
     );
 
-    // admin
-
-    // app.get('user',verifyToken, verifyEmailInBody,async(req,res)=>{
-    //   const  {email }=req.body
-    //   const
-
-    // })
-
-    app.post("/user", async (req, res) => {
-      const user = req.body;
-
-      if (!user || !user.email) {
-        return res.status(401).send({ message: "Unauthorized access" });
-      }
-      user.role = "user";
-
-      try {
-        const existingUser = await usersCollection.findOne({
-          email: user.email,
-        });
-
-        if (existingUser) {
-          return res.send({
-            message: "User already exists",
-            user: existingUser,
-          });
-        }
-        const result = await usersCollection.insertOne(user);
-        res.send(result);
-      } catch (error) {
-        console.error("Error inserting user:", error);
-        res.status(500).send({ message: "Internal Server Error" });
-      }
-    });
-
     // donation data handler
 
     app.get("/donation", async (req, res) => {
@@ -565,11 +530,9 @@ async function run() {
       }
       const lastDate = new Date(isExist.lastDate);
       if (lastDate < today) {
-        return res
-          .status(400)
-          .send({
-            message: "This donation campaign has expired (last date passed)",
-          });
+        return res.status(400).send({
+          message: "This donation campaign has expired (last date passed)",
+        });
       }
 
       if (!amount) {
@@ -614,11 +577,11 @@ async function run() {
               .status(404)
               .send({ success: false, message: "Campaign not found." });
           }
-
+          const newAmount = donation.donatedAmount + amount;
           const result = await donationCampaignCollection.updateOne(
             { _id: new ObjectId(id) },
             {
-              $set: { donatedAmount: amount },
+              $set: { donatedAmount: newAmount },
               $push: { donner: data },
             }
           );
@@ -639,6 +602,132 @@ async function run() {
         }
       }
     );
+
+    app.post("/user", async (req, res) => {
+      const { email, displayName, name } = req.body;
+
+      if (!email) {
+        return res.status(404).send({ message: "not find" });
+      }
+
+      const user = {
+        email,
+
+        role: "user",
+        displayName,
+        name,
+      };
+
+      const existingUser = await usersCollection.findOne({
+        email,
+      });
+      if (!!existingUser) {
+        return res.send({
+          message: "Login Success",
+        });
+      }
+      const result = await usersCollection.insertOne(user);
+      res.send(result);
+    });
+
+    app.get("/user-role", verifyToken, verifyEmail, async (req, res) => {
+      const email = req.query.email;
+
+      if (!email) {
+        return res.status(400).send({ error: "Email is required" });
+      }
+
+      const user = await usersCollection.findOne({ email });
+
+      if (!user) {
+        return res.status(404).send({ error: "User not found" });
+      }
+
+      res.send({ role: user.role });
+    });
+
+    app.get("/user/admin", verifyToken, verifyEmail, async (req, res) => {
+      const query = { email: req.query.email };
+
+      try {
+       
+        const find = await usersCollection.findOne(query);
+
+        if (!find) {
+          return res.status(404).send({ error: "User not found" });
+        }
+
+        if (find.role !== "admin") {
+          return res.status(403).send({ error: "Access denied: Not an admin" });
+        }
+
+       
+        const users = await usersCollection.find().toArray();
+
+        if (!users || users.length === 0) {
+          return res.status(404).send({ error: "No users found" });
+        }
+
+        res.send(users);
+      } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).send({ error: "Internal server error" });
+      }
+    });
+
+
+
+
+
+    app.patch("/update-user/admin", verifyToken, verifyEmail, async (req, res) => {
+      const {id,email}=req.query
+      const adminQuery = { email };
+console.log(id);
+
+      try {
+       
+        const find = await usersCollection.findOne(adminQuery);
+
+        if (!find) {
+          return res.status(404).send({ error: "User not found" });
+        }
+
+        if (find.role !== "admin") {
+          return res.status(403).send({ error: "Access denied: Not an admin" });
+        }
+
+const query={_id:new ObjectId(id)}
+const data = {
+  $set: {
+    role: 'admin'
+  }
+};
+        const users = await usersCollection.updateOne(query,data)
+        res.send(users);
+      } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).send({ error: "Internal server error" });
+      }
+    });
+
+
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
