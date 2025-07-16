@@ -162,7 +162,7 @@ async function run() {
       }
     });
 
-    app.delete("/pets/", verifyToken, verifyEmail, async (req, res) => {
+    app.delete("/pets", verifyToken, verifyEmail, async (req, res) => {
       const id = req.query.id;
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.deleteOne(query);
@@ -650,7 +650,6 @@ async function run() {
       const query = { email: req.query.email };
 
       try {
-       
         const find = await usersCollection.findOne(query);
 
         if (!find) {
@@ -661,7 +660,6 @@ async function run() {
           return res.status(403).send({ error: "Access denied: Not an admin" });
         }
 
-       
         const users = await usersCollection.find().toArray();
 
         if (!users || users.length === 0) {
@@ -675,17 +673,48 @@ async function run() {
       }
     });
 
+    app.patch(
+      "/update-user/admin",
+      verifyToken,
+      verifyEmail,
+      async (req, res) => {
+        const { id, email } = req.query;
+        const adminQuery = { email };
+        console.log(id);
 
+        try {
+          const find = await usersCollection.findOne(adminQuery);
 
+          if (!find) {
+            return res.status(404).send({ error: "User not found" });
+          }
 
+          if (find.role !== "admin") {
+            return res
+              .status(403)
+              .send({ error: "Access denied: Not an admin" });
+          }
 
-    app.patch("/update-user/admin", verifyToken, verifyEmail, async (req, res) => {
-      const {id,email}=req.query
+          const query = { _id: new ObjectId(id) };
+          const data = {
+            $set: {
+              role: "admin",
+            },
+          };
+          const users = await usersCollection.updateOne(query, data);
+          res.send(users);
+        } catch (error) {
+          console.error("Error fetching users:", error);
+          res.status(500).send({ error: "Internal server error" });
+        }
+      }
+    );
+
+    app.get("/allPets/admin", verifyToken, verifyEmail, async (req, res) => {
+      const { email } = req.query;
       const adminQuery = { email };
-console.log(id);
 
       try {
-       
         const find = await usersCollection.findOne(adminQuery);
 
         if (!find) {
@@ -696,22 +725,150 @@ console.log(id);
           return res.status(403).send({ error: "Access denied: Not an admin" });
         }
 
-const query={_id:new ObjectId(id)}
-const data = {
-  $set: {
-    role: 'admin'
-  }
-};
-        const users = await usersCollection.updateOne(query,data)
-        res.send(users);
+        const result = await petsCollection.find().toArray();
+        res.send(result);
       } catch (error) {
-        console.error("Error fetching users:", error);
-        res.status(500).send({ error: "Internal server error" });
+        res
+          .status(500)
+          .send({ error: "Internal server error", details: error.message });
       }
     });
 
+    app.patch(
+      "/pet-status/admin/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+        const id = req.params.id;
 
-    
+        const adminQuery = { email: req.body.email };
+
+        const find = await usersCollection.findOne(adminQuery);
+
+        if (!find) {
+          return res.status(404).send({ error: "User not found" });
+        }
+
+        if (find.role !== "admin") {
+          return res.status(403).send({ error: "Access denied: Not an admin" });
+        }
+
+        const data = req.body;
+
+        console.log(id);
+        const filter = { _id: new ObjectId(id) };
+
+        const { email, ...fieldsToUpdate } = data;
+        if (Object.keys(fieldsToUpdate).length === 0) {
+          return res
+            .status(400)
+            .send({ message: "No valid fields to update." });
+        }
+
+        const updateDoc = {
+          $set: fieldsToUpdate,
+        };
+
+        try {
+          const result = await petsCollection.updateOne(filter, updateDoc);
+          res.send(result);
+        } catch (error) {
+          console.error("Update failed:", error);
+          res.status(500).send({ message: "Update failed" });
+        }
+      }
+    );
+
+
+
+
+
+
+
+  app.get('/all-donation/admin', verifyToken, verifyEmail, async (req, res) => {
+  const {  email } = req.query;
+  const adminQuery = { email };
+  try {
+    const find = await usersCollection.findOne(adminQuery);
+
+    if (!find) {
+      return res.status(404).send({ error: "User not found" });
+    }
+
+    if (find.role !== "admin") {
+      return res.status(403).send({ error: "Access denied: Not an admin" });
+    }
+
+    const result = await donationCampaignCollection.find().toArray();
+    res.send(result);
+  } catch (error) {
+    res.status(500).send({ error: "Internal server error", details: error.message });
+  }
+});
+
+
+
+
+
+
+
+
+ app.patch(
+      "/donation-status/admin/:id",
+      verifyToken,
+      verifyEmailInBody,
+      async (req, res) => {
+console.log(req.body)
+
+        const id = req.params.id;
+
+        const adminQuery = { email: req.body.email };
+
+        const find = await usersCollection.findOne(adminQuery);
+
+        if (!find) {
+          return res.status(404).send({ error: "User not found" });
+        }
+
+        if (find.role !== "admin") {
+          return res.status(403).send({ error: "Access denied: Not an admin" });
+        }
+
+        const data = req.body;
+
+        console.log(id);
+        const filter = { _id: new ObjectId(id) };
+
+        const { email, ...fieldsToUpdate } = data;
+        if (Object.keys(fieldsToUpdate).length === 0) {
+          return res
+            .status(400)
+            .send({ message: "No valid fields to update." });
+        }
+
+        const updateDoc = {
+          $set: fieldsToUpdate,
+        };
+
+        try {
+          const result = await donationCampaignCollection.updateOne(filter, updateDoc);
+          res.send(result);
+        } catch (error) {
+          console.error("Update failed:", error);
+          res.status(500).send({ message: "Update failed" });
+        }
+      }
+    );
+
+
+
+
+
+
+
+
+
+
 
 
 
