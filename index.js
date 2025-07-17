@@ -98,10 +98,6 @@ async function run() {
       });
     });
 
-
-
-
-
     app.get("/pets/:id", async (req, res) => {
       const { id } = req.params;
 
@@ -110,18 +106,6 @@ async function run() {
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
-
-
-
-
-
-
-
-
-
-
-
-
 
     // user pet handler
     app.get("/my-pet", verifyToken, verifyEmail, async (req, res) => {
@@ -152,22 +136,6 @@ async function run() {
       }
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     app.get("/update", verifyToken, verifyEmail, async (req, res) => {
       const { id } = req.query;
 
@@ -176,28 +144,6 @@ async function run() {
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
       const email = req.body.email;
@@ -257,41 +203,6 @@ async function run() {
       }
     );
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // adoption req handler
     app.post("/adoption", verifyToken, verifyEmailInBody, async (req, res) => {
       try {
@@ -328,59 +239,41 @@ async function run() {
       }
     });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     app.get("/adoption", verifyToken, verifyEmail, async (req, res) => {
       const email = req.query.email;
-      const result = await adoptionRequestCollection.find({ email }).toArray();
+      const result = await adoptionRequestCollection.find({
+addedBy: email }).toArray();
       res.send(result);
     });
 
-    app.patch("/adoption", verifyToken, verifyEmail, async (req, res) => {
-      const { status } = req.body;
+    app.patch("/adoption",verifyToken,verifyEmail, async (req, res) => {
+      const { status, petId } = req.body;
       const id = req.query.id;
       const query = { _id: new ObjectId(id) };
+      console.log(status);
 
       try {
-        if (status === "confirmed") {
+        if (status === true) {
           const updateDoc = {
             $set: { status: true },
           };
-
 
           const result = await adoptionRequestCollection.updateOne(
             query,
             updateDoc
           );
 
+          const petCollectionQuery = { _id: new ObjectId(petId) };
 
-const changeStatus=await petsCollection.updateOne(
-            query,
-            updateDoc
-          );
+          const petData = {
+            $set: { adopted: true },
+          };
 
+          const exist = await petsCollection.findOne(petCollectionQuery);
 
-
+          if (exist) {
+            await petsCollection.updateOne(petCollectionQuery, petData);
+          }
 
           res.send(result);
         } else if (status === "rejected") {
@@ -417,7 +310,7 @@ const changeStatus=await petsCollection.updateOne(
         };
 
         try {
-          const result = await petsCollection.updateOne(filter, updateDoc);
+          const result = await donationCampaignCollection.updateOne(filter, updateDoc);
           res.send(result);
         } catch (error) {
           console.error("Update failed:", error);
@@ -919,16 +812,6 @@ const changeStatus=await petsCollection.updateOne(
       }
     );
 
-
-
-
-
-
-
-
-
-
-
     app.get(
       "/all-donation/admin",
       verifyToken,
@@ -1008,20 +891,6 @@ const changeStatus=await petsCollection.updateOne(
         }
       }
     );
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
