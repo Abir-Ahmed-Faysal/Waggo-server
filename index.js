@@ -136,14 +136,46 @@ async function run() {
       }
     });
 
+
+
+
+
+
+
     app.get("/update", verifyToken, verifyEmail, async (req, res) => {
       const { id } = req.query;
+      console.log();
+      
 
       const query = { _id: new ObjectId(id) };
 
       const result = await petsCollection.findOne(query);
       res.send(result);
     });
+
+
+
+    app.get("/update-donation", verifyToken, verifyEmail, async (req, res) => {
+      const { id } = req.query;
+      console.log();
+      
+
+      const query = { _id: new ObjectId(id) };
+
+      const result = await donationCampaignCollection.findOne(query);
+      res.send(result);
+    });
+
+
+
+
+
+
+
+
+
+
+
 
     app.post("/pets", verifyToken, verifyEmailInBody, async (req, res) => {
       const email = req.body.email;
@@ -167,6 +199,16 @@ async function run() {
       const id = req.query.id;
       const query = { _id: new ObjectId(id) };
       const result = await petsCollection.deleteOne(query);
+      res.send(result);
+    });
+
+
+
+    
+    app.delete("/donationData", verifyToken, verifyEmail, async (req, res) => {
+      const id = req.query.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await donationCampaignCollection.deleteOne(query);
       res.send(result);
     });
 
@@ -706,6 +748,8 @@ addedBy: email }).toArray();
       }
     });
 
+
+
     app.patch(
       "/update-user/admin",
       verifyToken,
@@ -812,6 +856,9 @@ addedBy: email }).toArray();
       }
     );
 
+
+
+
     app.get(
       "/all-donation/admin",
       verifyToken,
@@ -841,6 +888,8 @@ addedBy: email }).toArray();
         }
       }
     );
+
+
 
     app.patch(
       "/donation-status/admin/:id",
@@ -891,6 +940,11 @@ addedBy: email }).toArray();
         }
       }
     );
+
+
+
+
+
 
     console.log(
       "Pinged your deployment. You successfully connected to MongoDB!"
